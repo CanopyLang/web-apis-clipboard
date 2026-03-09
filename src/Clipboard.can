@@ -1,0 +1,224 @@
+module Clipboard exposing
+    ( Error(..)
+    , writeText
+    , readText
+    , write
+    , read
+    , requestReadPermission
+    , checkReadPermission
+    , isAvailable
+    , errorToString
+    )
+
+
+{-| Type-safe Clipboard API wrapper with capability-based security.
+
+The Clipboard API allows web applications to programmatically read from
+and write to the system clipboard. This module wraps the async browser
+API as Tasks with proper error handling and capability constraints.
+
+
+# Errors
+
+@docs Error, errorToString
+
+
+# Writing
+
+@docs writeText, write
+
+
+# Reading
+
+@docs readText, read
+
+
+# Permissions
+
+@docs requestReadPermission, checkReadPermission
+
+
+# Feature Detection
+
+@docs isAvailable
+
+-}
+
+
+foreign import javascript "external/clipboard.js" as ClipboardFFI
+
+import Capability exposing (Available(..), Permitted(..), UserActivated(..))
+import Clipboard.Item exposing (ClipboardItem)
+import Task exposing (Task)
+
+
+
+-- ERRORS
+
+
+{-| Errors that can occur during clipboard operations.
+
+Each variant maps to a specific browser failure mode, enabling
+precise error handling in the update function.
+-}
+type Error
+    = PermissionDenied
+    | NotAllowed
+    | ReadFailed String
+    | WriteFailed String
+    | UnsupportedType String
+    | ApiUnavailable
+
+
+{-| Convert an Error to a human-readable string for display or logging.
+
+    Clipboard.errorToString PermissionDenied
+    -- "Clipboard permission denied"
+
+-}
+errorToString : Error -> String
+errorToString err =
+    case err of
+        PermissionDenied ->
+            "Clipboard permission denied"
+
+        NotAllowed ->
+            "Clipboard operation not allowed (requires user activation or secure context)"
+
+        ReadFailed reason ->
+            "Failed to read from clipboard: " ++ reason
+
+        WriteFailed reason ->
+            "Failed to write to clipboard: " ++ reason
+
+        UnsupportedType mime ->
+            "Unsupported clipboard MIME type: " ++ mime
+
+        ApiUnavailable ->
+            "Clipboard API is not available in this browser"
+
+
+
+-- WRITING
+
+
+{-| Write plain text to the clipboard.
+
+Requires user activation (must be called in response to a click,
+keypress, etc.). This is the most common clipboard operation.
+
+    update : Msg -> Model -> ( Model, Cmd Msg )
+    update msg model =
+        case msg of
+            CopyClicked activation ->
+                ( model
+                , Clipboard.writeText activation "Hello, clipboard!"
+                    |> Task.attempt CopyResult
+                )
+
+-}
+writeText : UserActivated -> String -> Task Error ()
+writeText _ text =
+    ClipboardFFI.writeText text
+
+
+{-| Write one or more clipboard items with rich content.
+
+Supports multiple MIME types per item (e.g., HTML + plain text fallback).
+Requires user activation.
+
+    item =
+        Clipboard.Item.fromTextWithHtml
+            "Bold text"
+            "<b>Bold</b> text"
+
+    Clipboard.write activation [ item ]
+        |> Task.attempt WriteResult
+
+-}
+write : UserActivated -> List ClipboardItem -> Task Error ()
+write _ clipboardItems =
+    ClipboardFFI.writeItems clipboardItems
+
+
+
+-- READING
+
+
+{-| Read plain text from the clipboard.
+
+Requires user activation AND clipboard-read permission. The browser may
+show a permission prompt to the user on the first call.
+
+    Clipboard.readText activation permission
+        |> Task.attempt PasteResult
+
+-}
+readText : UserActivated -> Permitted () -> Task Error String
+readText _ _ =
+    ClipboardFFI.readText ()
+
+
+{-| Read all clipboard items.
+
+Returns a list of ClipboardItem values, each potentially containing
+multiple MIME type representations. Requires user activation and
+clipboard-read permission.
+
+    Clipboard.read activation permission
+        |> Task.attempt ReadResult
+
+-}
+read : UserActivated -> Permitted () -> Task Error (List ClipboardItem)
+read _ _ =
+    ClipboardFFI.readItems ()
+
+
+
+-- PERMISSIONS
+
+
+{-| Request clipboard-read permission.
+
+Returns the current permission state. The browser may show a permission
+dialog. Should be called in response to a user gesture.
+
+    Clipboard.requestReadPermission activation
+        |> Task.attempt PermissionResult
+
+-}
+requestReadPermission : UserActivated -> Task Error (Permitted ())
+requestReadPermission _ =
+    ClipboardFFI.requestReadPermission ()
+
+
+{-| Check the current clipboard-read permission state without requesting it.
+
+Does not trigger a permission prompt. Useful for updating UI to reflect
+current permission state.
+
+    Clipboard.checkReadPermission
+        |> Task.attempt GotPermission
+
+-}
+checkReadPermission : Task Error (Permitted ())
+checkReadPermission =
+    ClipboardFFI.checkReadPermission ()
+
+
+
+-- FEATURE DETECTION
+
+
+{-| Check whether the Clipboard API is available in this browser.
+
+Returns an Available value indicating the level of support.
+Use this for graceful degradation in older browsers.
+
+    Clipboard.isAvailable
+        |> Task.perform GotAvailability
+
+-}
+isAvailable : Task Never (Available ())
+isAvailable =
+    ClipboardFFI.isAvailable ()

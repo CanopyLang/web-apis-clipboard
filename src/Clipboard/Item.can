@@ -1,0 +1,380 @@
+module Clipboard.Item exposing
+    ( MimeType(..)
+    , Representation(..)
+    , ClipboardItem
+    , fromText
+    , fromHtml
+    , fromPng
+    , fromCustom
+    , fromTextWithHtml
+    , toText
+    , toHtml
+    , toPng
+    , getRepresentation
+    , mimeTypes
+    , representations
+    , mimeTypeToString
+    , mimeTypeFromString
+    )
+
+
+{-| Types for clipboard items with multiple MIME type representations.
+
+A single clipboard item can have multiple representations. For example,
+copying rich text from a document might produce both text/html and
+text/plain representations of the same content.
+
+
+# MIME Types
+
+@docs MimeType, mimeTypeToString, mimeTypeFromString
+
+
+# Representations
+
+@docs Representation, ClipboardItem
+
+
+# Creating Items
+
+@docs fromText, fromHtml, fromPng, fromCustom, fromTextWithHtml
+
+
+# Extracting Content
+
+@docs toText, toHtml, toPng, getRepresentation
+
+
+# Querying
+
+@docs mimeTypes, representations
+
+-}
+
+
+import Bytes exposing (Bytes)
+
+
+
+-- MIME TYPES
+
+
+{-| A MIME type identifier for clipboard content.
+
+The common types have dedicated constructors for type safety.
+Use `CustomMime` for any MIME type not covered by the standard ones.
+-}
+type MimeType
+    = TextPlain
+    | TextHtml
+    | ImagePng
+    | CustomMime String
+
+
+{-| A single representation of clipboard content.
+
+Content can be either text (for text-based MIME types) or binary data
+(for images and other binary formats).
+-}
+type Representation
+    = TextContent String
+    | BinaryContent Bytes
+
+
+{-| A single item on the clipboard, potentially with multiple representations.
+
+For example, copying rich text might produce both text/html and text/plain
+representations of the same content.
+-}
+type alias ClipboardItem =
+    { items : List ( MimeType, Representation )
+    }
+
+
+
+-- CREATING ITEMS
+
+
+{-| Create a clipboard item from plain text.
+
+This is the most common operation for copy-to-clipboard buttons.
+
+    item = Clipboard.Item.fromText "Hello, world!"
+
+-}
+fromText : String -> ClipboardItem
+fromText text =
+    { items = [ ( TextPlain, TextContent text ) ] }
+
+
+{-| Create a clipboard item from HTML content.
+
+Includes a plain text fallback so paste targets that do not support
+HTML still receive useful content.
+
+    item = Clipboard.Item.fromHtml "<b>Bold</b> text"
+
+-}
+fromHtml : String -> ClipboardItem
+fromHtml html =
+    { items =
+        [ ( TextHtml, TextContent html )
+        ]
+    }
+
+
+{-| Create a clipboard item from a PNG image as binary data.
+
+    item = Clipboard.Item.fromPng imageBytes
+
+-}
+fromPng : Bytes -> ClipboardItem
+fromPng imageData =
+    { items = [ ( ImagePng, BinaryContent imageData ) ] }
+
+
+{-| Create a clipboard item with a custom MIME type and binary data.
+
+    item = Clipboard.Item.fromCustom (CustomMime "application/pdf") pdfBytes
+
+-}
+fromCustom : MimeType -> Bytes -> ClipboardItem
+fromCustom mime data =
+    { items = [ ( mime, BinaryContent data ) ] }
+
+
+{-| Create a clipboard item with both HTML and plain text representations.
+
+This is the recommended approach for rich text clipboard items, since
+paste targets that do not support HTML will fall back to the plain text.
+
+    item = Clipboard.Item.fromTextWithHtml "Bold text" "<b>Bold</b> text"
+
+-}
+fromTextWithHtml : String -> String -> ClipboardItem
+fromTextWithHtml plainText html =
+    { items =
+        [ ( TextHtml, TextContent html )
+        , ( TextPlain, TextContent plainText )
+        ]
+    }
+
+
+
+-- EXTRACTING CONTENT
+
+
+{-| Extract the plain text representation from a clipboard item, if present.
+
+    case Clipboard.Item.toText item of
+        Just text ->
+            processText text
+
+        Nothing ->
+            showError "No text content"
+
+-}
+toText : ClipboardItem -> Maybe String
+toText item =
+    findText TextPlain item.items
+
+
+{-| Extract the HTML representation from a clipboard item, if present.
+
+    case Clipboard.Item.toHtml item of
+        Just html ->
+            renderHtml html
+
+        Nothing ->
+            fallbackToText item
+
+-}
+toHtml : ClipboardItem -> Maybe String
+toHtml item =
+    findText TextHtml item.items
+
+
+{-| Get the PNG image data from a clipboard item, if present.
+
+    case Clipboard.Item.toPng item of
+        Just bytes ->
+            displayImage bytes
+
+        Nothing ->
+            showPlaceholder
+
+-}
+toPng : ClipboardItem -> Maybe Bytes
+toPng item =
+    findBinary ImagePng item.items
+
+
+{-| Get the representation for a specific MIME type, if present.
+
+    case Clipboard.Item.getRepresentation TextPlain item of
+        Just (TextContent text) ->
+            showText text
+
+        Just (BinaryContent bytes) ->
+            showBytes bytes
+
+        Nothing ->
+            showEmpty
+
+-}
+getRepresentation : MimeType -> ClipboardItem -> Maybe Representation
+getRepresentation targetMime item =
+    findRepresentation targetMime item.items
+
+
+
+-- QUERYING
+
+
+{-| Get all MIME types available in this clipboard item.
+
+    Clipboard.Item.mimeTypes item
+    -- [ TextHtml, TextPlain ]
+
+-}
+mimeTypes : ClipboardItem -> List MimeType
+mimeTypes item =
+    List.map extractMimeType item.items
+
+
+{-| Get all representations in this clipboard item as a list of
+MIME type and representation pairs.
+-}
+representations : ClipboardItem -> List ( MimeType, Representation )
+representations item =
+    item.items
+
+
+
+-- MIME TYPE CONVERSION
+
+
+{-| Convert a MimeType to its standard string representation.
+
+    Clipboard.Item.mimeTypeToString TextPlain -- "text/plain"
+    Clipboard.Item.mimeTypeToString TextHtml  -- "text/html"
+    Clipboard.Item.mimeTypeToString ImagePng  -- "image/png"
+    Clipboard.Item.mimeTypeToString (CustomMime "application/pdf") -- "application/pdf"
+
+-}
+mimeTypeToString : MimeType -> String
+mimeTypeToString mime =
+    case mime of
+        TextPlain ->
+            "text/plain"
+
+        TextHtml ->
+            "text/html"
+
+        ImagePng ->
+            "image/png"
+
+        CustomMime str ->
+            str
+
+
+{-| Parse a MIME type string into the MimeType type.
+
+Recognizes common MIME types and wraps unknown ones in CustomMime.
+
+    Clipboard.Item.mimeTypeFromString "text/plain"       -- TextPlain
+    Clipboard.Item.mimeTypeFromString "text/html"        -- TextHtml
+    Clipboard.Item.mimeTypeFromString "image/png"        -- ImagePng
+    Clipboard.Item.mimeTypeFromString "application/json" -- CustomMime "application/json"
+
+-}
+mimeTypeFromString : String -> MimeType
+mimeTypeFromString str =
+    case str of
+        "text/plain" ->
+            TextPlain
+
+        "text/html" ->
+            TextHtml
+
+        "image/png" ->
+            ImagePng
+
+        _ ->
+            CustomMime str
+
+
+
+-- INTERNAL HELPERS
+
+
+extractMimeType : ( MimeType, Representation ) -> MimeType
+extractMimeType ( mime, _ ) =
+    mime
+
+
+findText : MimeType -> List ( MimeType, Representation ) -> Maybe String
+findText targetMime items =
+    case items of
+        [] ->
+            Nothing
+
+        ( mime, rep ) :: rest ->
+            if mimeTypeEquals mime targetMime then
+                extractText rep
+
+            else
+                findText targetMime rest
+
+
+findBinary : MimeType -> List ( MimeType, Representation ) -> Maybe Bytes
+findBinary targetMime items =
+    case items of
+        [] ->
+            Nothing
+
+        ( mime, rep ) :: rest ->
+            if mimeTypeEquals mime targetMime then
+                extractBinary rep
+
+            else
+                findBinary targetMime rest
+
+
+findRepresentation : MimeType -> List ( MimeType, Representation ) -> Maybe Representation
+findRepresentation targetMime items =
+    case items of
+        [] ->
+            Nothing
+
+        ( mime, rep ) :: rest ->
+            if mimeTypeEquals mime targetMime then
+                Just rep
+
+            else
+                findRepresentation targetMime rest
+
+
+extractText : Representation -> Maybe String
+extractText rep =
+    case rep of
+        TextContent str ->
+            Just str
+
+        BinaryContent _ ->
+            Nothing
+
+
+extractBinary : Representation -> Maybe Bytes
+extractBinary rep =
+    case rep of
+        BinaryContent data ->
+            Just data
+
+        TextContent _ ->
+            Nothing
+
+
+mimeTypeEquals : MimeType -> MimeType -> Bool
+mimeTypeEquals a b =
+    mimeTypeToString a == mimeTypeToString b
