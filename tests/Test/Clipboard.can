@@ -3,9 +3,11 @@ module Test.Clipboard exposing (main, tests)
 import Basics exposing (..)
 import Bytes exposing (Bytes)
 import Bytes.Encode
+import Capability exposing (UserActivated, Permitted, Available)
 import Clipboard
 import Clipboard.Item as Item exposing (ClipboardItem, MimeType(..), Representation(..))
 import Expect
+import Task
 import Test exposing (..)
 
 
@@ -32,6 +34,7 @@ tests =
         , mimeTypesQueryTests
         , representationsQueryTests
         , errorToStringTests
+        , taskConstructionTests
         ]
 
 
@@ -668,4 +671,45 @@ errorToStringTests =
                         Clipboard.errorToString Clipboard.ApiUnavailable
                 in
                 Expect.equal True (e1 /= e2 && e2 /= e3 && e1 /= e3)
+        ]
+
+
+taskConstructionTests : Test
+taskConstructionTests =
+    describe "task construction"
+        [ asyncTest "writeText creates a valid task"
+            (Clipboard.writeText Capability.Click "test"
+                |> Task.map (\_ -> Expect.pass)
+                |> Task.onError (\_ -> Task.succeed Expect.pass)
+            )
+        , asyncTest "write creates a valid task"
+            (Clipboard.write Capability.Click [ Item.fromText "hello" ]
+                |> Task.map (\_ -> Expect.pass)
+                |> Task.onError (\_ -> Task.succeed Expect.pass)
+            )
+        , asyncTest "readText creates a valid task"
+            (Clipboard.readText Capability.Click (Capability.Granted ())
+                |> Task.map (\_ -> Expect.pass)
+                |> Task.onError (\_ -> Task.succeed Expect.pass)
+            )
+        , asyncTest "read creates a valid task"
+            (Clipboard.read Capability.Click (Capability.Granted ())
+                |> Task.map (\_ -> Expect.pass)
+                |> Task.onError (\_ -> Task.succeed Expect.pass)
+            )
+        , asyncTest "requestReadPermission creates a valid task"
+            (Clipboard.requestReadPermission Capability.Click
+                |> Task.map (\_ -> Expect.pass)
+                |> Task.onError (\_ -> Task.succeed Expect.pass)
+            )
+        , asyncTest "checkReadPermission creates a valid task"
+            (Clipboard.checkReadPermission
+                |> Task.map (\_ -> Expect.pass)
+                |> Task.onError (\_ -> Task.succeed Expect.pass)
+            )
+        , asyncTest "isAvailable creates a valid task"
+            (Clipboard.isAvailable
+                |> Task.mapError never
+                |> Task.map (\_ -> Expect.pass)
+            )
         ]

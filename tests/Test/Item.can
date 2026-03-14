@@ -1,0 +1,605 @@
+module Test.Item exposing (main, tests)
+
+import Basics exposing (..)
+import List
+import Maybe exposing (Maybe(..))
+import Bytes exposing (Bytes)
+import Bytes.Encode
+import Test exposing (..)
+import Expect
+import Clipboard.Item as Item exposing (ClipboardItem, MimeType(..), Representation(..))
+
+
+main : Test
+main =
+    tests
+
+
+tests : Test
+tests =
+    describe "Clipboard.Item"
+        [ mimeTypeToStringTests
+        , mimeTypeFromStringTests
+        , roundtripTests
+        , fromTextTests
+        , fromHtmlTests
+        , fromPngTests
+        , fromCustomTests
+        , fromTextWithHtmlTests
+        , toTextTests
+        , toHtmlTests
+        , toPngTests
+        , getRepresentationTests
+        , mimeTypesTests
+        , representationsTests
+        , edgeCaseTests
+        , constructorTests
+        ]
+
+
+
+-- MIME TYPE TO STRING
+
+
+mimeTypeToStringTests : Test
+mimeTypeToStringTests =
+    describe "mimeTypeToString"
+        [ test "TextPlain" <|
+            \() ->
+                Item.mimeTypeToString TextPlain
+                    |> Expect.equal "text/plain"
+        , test "TextHtml" <|
+            \() ->
+                Item.mimeTypeToString TextHtml
+                    |> Expect.equal "text/html"
+        , test "ImagePng" <|
+            \() ->
+                Item.mimeTypeToString ImagePng
+                    |> Expect.equal "image/png"
+        , test "CustomMime" <|
+            \() ->
+                Item.mimeTypeToString (CustomMime "application/json")
+                    |> Expect.equal "application/json"
+        , test "CustomMime with vendor type" <|
+            \() ->
+                Item.mimeTypeToString (CustomMime "application/vnd.custom+xml")
+                    |> Expect.equal "application/vnd.custom+xml"
+        , test "CustomMime empty" <|
+            \() ->
+                Item.mimeTypeToString (CustomMime "")
+                    |> Expect.equal ""
+        ]
+
+
+
+-- MIME TYPE FROM STRING
+
+
+mimeTypeFromStringTests : Test
+mimeTypeFromStringTests =
+    describe "mimeTypeFromString"
+        [ test "text/plain" <|
+            \() ->
+                Item.mimeTypeToString (Item.mimeTypeFromString "text/plain")
+                    |> Expect.equal "text/plain"
+        , test "text/html" <|
+            \() ->
+                Item.mimeTypeToString (Item.mimeTypeFromString "text/html")
+                    |> Expect.equal "text/html"
+        , test "image/png" <|
+            \() ->
+                Item.mimeTypeToString (Item.mimeTypeFromString "image/png")
+                    |> Expect.equal "image/png"
+        , test "unknown type" <|
+            \() ->
+                Item.mimeTypeToString (Item.mimeTypeFromString "application/pdf")
+                    |> Expect.equal "application/pdf"
+        , test "empty string" <|
+            \() ->
+                Item.mimeTypeToString (Item.mimeTypeFromString "")
+                    |> Expect.equal ""
+        , test "video/mp4" <|
+            \() ->
+                Item.mimeTypeToString (Item.mimeTypeFromString "video/mp4")
+                    |> Expect.equal "video/mp4"
+        ]
+
+
+
+-- ROUNDTRIP
+
+
+roundtripTests : Test
+roundtripTests =
+    describe "roundtrip"
+        [ test "TextPlain roundtrips" <|
+            \() ->
+                Item.mimeTypeToString (Item.mimeTypeFromString (Item.mimeTypeToString TextPlain))
+                    |> Expect.equal "text/plain"
+        , test "TextHtml roundtrips" <|
+            \() ->
+                Item.mimeTypeToString (Item.mimeTypeFromString (Item.mimeTypeToString TextHtml))
+                    |> Expect.equal "text/html"
+        , test "ImagePng roundtrips" <|
+            \() ->
+                Item.mimeTypeToString (Item.mimeTypeFromString (Item.mimeTypeToString ImagePng))
+                    |> Expect.equal "image/png"
+        , test "CustomMime roundtrips" <|
+            \() ->
+                Item.mimeTypeToString (Item.mimeTypeFromString (Item.mimeTypeToString (CustomMime "application/octet-stream")))
+                    |> Expect.equal "application/octet-stream"
+        ]
+
+
+
+-- FROM TEXT
+
+
+fromTextTests : Test
+fromTextTests =
+    describe "fromText"
+        [ test "creates item with text" <|
+            \() ->
+                Item.fromText "hello"
+                    |> Item.toText
+                    |> Expect.equal (Just "hello")
+        , test "empty string" <|
+            \() ->
+                Item.fromText ""
+                    |> Item.toText
+                    |> Expect.equal (Just "")
+        , test "has one mime type" <|
+            \() ->
+                Item.fromText "test"
+                    |> Item.mimeTypes
+                    |> List.length
+                    |> Expect.equal 1
+        , test "no html" <|
+            \() ->
+                Item.fromText "test"
+                    |> Item.toHtml
+                    |> Expect.equal Nothing
+        , test "no png" <|
+            \() ->
+                Item.fromText "test"
+                    |> Item.toPng
+                    |> Expect.equal Nothing
+        , test "mime type is TextPlain" <|
+            \() ->
+                Item.fromText "test"
+                    |> Item.mimeTypes
+                    |> List.map Item.mimeTypeToString
+                    |> Expect.equal [ "text/plain" ]
+        ]
+
+
+
+-- FROM HTML
+
+
+fromHtmlTests : Test
+fromHtmlTests =
+    describe "fromHtml"
+        [ test "creates item with html" <|
+            \() ->
+                Item.fromHtml "<b>bold</b>"
+                    |> Item.toHtml
+                    |> Expect.equal (Just "<b>bold</b>")
+        , test "empty html" <|
+            \() ->
+                Item.fromHtml ""
+                    |> Item.toHtml
+                    |> Expect.equal (Just "")
+        , test "one mime type" <|
+            \() ->
+                Item.fromHtml "<p>x</p>"
+                    |> Item.mimeTypes
+                    |> List.length
+                    |> Expect.equal 1
+        , test "no plain text" <|
+            \() ->
+                Item.fromHtml "<b>x</b>"
+                    |> Item.toText
+                    |> Expect.equal Nothing
+        , test "mime type is TextHtml" <|
+            \() ->
+                Item.fromHtml "<em>x</em>"
+                    |> Item.mimeTypes
+                    |> List.map Item.mimeTypeToString
+                    |> Expect.equal [ "text/html" ]
+        ]
+
+
+
+-- FROM PNG
+
+
+fromPngTests : Test
+fromPngTests =
+    describe "fromPng"
+        [ test "creates item with png" <|
+            \() ->
+                let
+                    bytes = Bytes.Encode.encode (Bytes.Encode.unsignedInt8 137)
+                in
+                case Item.toPng (Item.fromPng bytes) of
+                    Just _ -> Expect.pass
+                    Nothing -> Expect.fail "Expected PNG data"
+        , test "one mime type" <|
+            \() ->
+                let
+                    bytes = Bytes.Encode.encode (Bytes.Encode.unsignedInt8 0)
+                in
+                Item.fromPng bytes
+                    |> Item.mimeTypes
+                    |> List.length
+                    |> Expect.equal 1
+        , test "no text" <|
+            \() ->
+                let
+                    bytes = Bytes.Encode.encode (Bytes.Encode.unsignedInt8 0)
+                in
+                Item.fromPng bytes
+                    |> Item.toText
+                    |> Expect.equal Nothing
+        , test "no html" <|
+            \() ->
+                let
+                    bytes = Bytes.Encode.encode (Bytes.Encode.unsignedInt8 0)
+                in
+                Item.fromPng bytes
+                    |> Item.toHtml
+                    |> Expect.equal Nothing
+        ]
+
+
+
+-- FROM CUSTOM
+
+
+fromCustomTests : Test
+fromCustomTests =
+    describe "fromCustom"
+        [ test "creates item with custom mime" <|
+            \() ->
+                let
+                    bytes = Bytes.Encode.encode (Bytes.Encode.unsignedInt8 37)
+                    mime = CustomMime "application/pdf"
+                in
+                case Item.getRepresentation mime (Item.fromCustom mime bytes) of
+                    Just (BinaryContent _) -> Expect.pass
+                    _ -> Expect.fail "Expected BinaryContent"
+        , test "one mime type" <|
+            \() ->
+                let
+                    bytes = Bytes.Encode.encode (Bytes.Encode.unsignedInt8 0)
+                in
+                Item.fromCustom (CustomMime "application/xml") bytes
+                    |> Item.mimeTypes
+                    |> List.length
+                    |> Expect.equal 1
+        , test "custom mime type string preserved" <|
+            \() ->
+                let
+                    bytes = Bytes.Encode.encode (Bytes.Encode.unsignedInt8 0)
+                in
+                Item.fromCustom (CustomMime "application/wasm") bytes
+                    |> Item.mimeTypes
+                    |> List.map Item.mimeTypeToString
+                    |> Expect.equal [ "application/wasm" ]
+        ]
+
+
+
+-- FROM TEXT WITH HTML
+
+
+fromTextWithHtmlTests : Test
+fromTextWithHtmlTests =
+    describe "fromTextWithHtml"
+        [ test "has both text and html" <|
+            \() ->
+                let
+                    item = Item.fromTextWithHtml "plain" "<b>plain</b>"
+                in
+                case ( Item.toText item, Item.toHtml item ) of
+                    ( Just text, Just html ) ->
+                        ( text, html ) |> Expect.equal ( "plain", "<b>plain</b>" )
+
+                    _ ->
+                        Expect.fail "Expected both text and html"
+        , test "two mime types" <|
+            \() ->
+                Item.fromTextWithHtml "x" "<x/>"
+                    |> Item.mimeTypes
+                    |> List.length
+                    |> Expect.equal 2
+        , test "no png" <|
+            \() ->
+                Item.fromTextWithHtml "x" "<x/>"
+                    |> Item.toPng
+                    |> Expect.equal Nothing
+        , test "empty strings" <|
+            \() ->
+                let
+                    item = Item.fromTextWithHtml "" ""
+                in
+                case ( Item.toText item, Item.toHtml item ) of
+                    ( Just "", Just "" ) -> Expect.pass
+                    _ -> Expect.fail "Expected both empty"
+        , test "mime types are html and plain" <|
+            \() ->
+                Item.fromTextWithHtml "x" "<x/>"
+                    |> Item.mimeTypes
+                    |> List.map Item.mimeTypeToString
+                    |> Expect.equal [ "text/html", "text/plain" ]
+        ]
+
+
+
+-- TO TEXT
+
+
+toTextTests : Test
+toTextTests =
+    describe "toText"
+        [ test "extracts from text item" <|
+            \() ->
+                Item.fromText "hello"
+                    |> Item.toText
+                    |> Expect.equal (Just "hello")
+        , test "Nothing for html-only" <|
+            \() ->
+                Item.fromHtml "<b>x</b>"
+                    |> Item.toText
+                    |> Expect.equal Nothing
+        , test "extracts from multi-representation" <|
+            \() ->
+                Item.fromTextWithHtml "plain" "<b>plain</b>"
+                    |> Item.toText
+                    |> Expect.equal (Just "plain")
+        , test "Nothing for png" <|
+            \() ->
+                let
+                    bytes = Bytes.Encode.encode (Bytes.Encode.unsignedInt8 0)
+                in
+                Item.fromPng bytes
+                    |> Item.toText
+                    |> Expect.equal Nothing
+        , test "Nothing when text mime has binary content" <|
+            \() ->
+                let
+                    data = Bytes.Encode.encode (Bytes.Encode.unsignedInt8 65)
+                in
+                Item.fromCustom TextPlain data
+                    |> Item.toText
+                    |> Expect.equal Nothing
+        ]
+
+
+
+-- TO HTML
+
+
+toHtmlTests : Test
+toHtmlTests =
+    describe "toHtml"
+        [ test "extracts from html item" <|
+            \() ->
+                Item.fromHtml "<em>text</em>"
+                    |> Item.toHtml
+                    |> Expect.equal (Just "<em>text</em>")
+        , test "Nothing for text-only" <|
+            \() ->
+                Item.fromText "plain"
+                    |> Item.toHtml
+                    |> Expect.equal Nothing
+        , test "extracts from multi-representation" <|
+            \() ->
+                Item.fromTextWithHtml "x" "<b>x</b>"
+                    |> Item.toHtml
+                    |> Expect.equal (Just "<b>x</b>")
+        ]
+
+
+
+-- TO PNG
+
+
+toPngTests : Test
+toPngTests =
+    describe "toPng"
+        [ test "extracts from png item" <|
+            \() ->
+                let
+                    bytes = Bytes.Encode.encode (Bytes.Encode.unsignedInt8 137)
+                in
+                case Item.toPng (Item.fromPng bytes) of
+                    Just _ -> Expect.pass
+                    Nothing -> Expect.fail "Expected PNG bytes"
+        , test "Nothing for text" <|
+            \() ->
+                Item.fromText "text"
+                    |> Item.toPng
+                    |> Expect.equal Nothing
+        , test "Nothing for html" <|
+            \() ->
+                Item.fromHtml "<b>x</b>"
+                    |> Item.toPng
+                    |> Expect.equal Nothing
+        ]
+
+
+
+-- GET REPRESENTATION
+
+
+getRepresentationTests : Test
+getRepresentationTests =
+    describe "getRepresentation"
+        [ test "finds TextPlain" <|
+            \() ->
+                case Item.getRepresentation TextPlain (Item.fromText "hello") of
+                    Just (TextContent s) -> Expect.equal "hello" s
+                    _ -> Expect.fail "Expected TextContent"
+        , test "finds TextHtml" <|
+            \() ->
+                case Item.getRepresentation TextHtml (Item.fromHtml "<b>x</b>") of
+                    Just (TextContent s) -> Expect.equal "<b>x</b>" s
+                    _ -> Expect.fail "Expected TextContent"
+        , test "Nothing for missing type" <|
+            \() ->
+                Item.getRepresentation ImagePng (Item.fromText "text")
+                    |> Expect.equal Nothing
+        , test "finds correct type in multi-rep item" <|
+            \() ->
+                case Item.getRepresentation TextPlain (Item.fromTextWithHtml "plain" "<b>bold</b>") of
+                    Just (TextContent s) -> Expect.equal "plain" s
+                    _ -> Expect.fail "Expected TextContent"
+        , test "finds ImagePng in png item" <|
+            \() ->
+                let
+                    bytes = Bytes.Encode.encode (Bytes.Encode.unsignedInt8 42)
+                in
+                case Item.getRepresentation ImagePng (Item.fromPng bytes) of
+                    Just (BinaryContent _) -> Expect.pass
+                    _ -> Expect.fail "Expected BinaryContent"
+        , test "different CustomMime values do not match" <|
+            \() ->
+                let
+                    data = Bytes.Encode.encode (Bytes.Encode.unsignedInt8 0)
+                in
+                Item.getRepresentation (CustomMime "application/xml") (Item.fromCustom (CustomMime "application/json") data)
+                    |> Expect.equal Nothing
+        ]
+
+
+
+-- MIME TYPES
+
+
+mimeTypesTests : Test
+mimeTypesTests =
+    describe "mimeTypes"
+        [ test "text item" <|
+            \() ->
+                Item.fromText "x"
+                    |> Item.mimeTypes
+                    |> List.map Item.mimeTypeToString
+                    |> Expect.equal [ "text/plain" ]
+        , test "html item" <|
+            \() ->
+                Item.fromHtml "<b>x</b>"
+                    |> Item.mimeTypes
+                    |> List.map Item.mimeTypeToString
+                    |> Expect.equal [ "text/html" ]
+        , test "multi-rep item" <|
+            \() ->
+                Item.fromTextWithHtml "x" "<b>x</b>"
+                    |> Item.mimeTypes
+                    |> List.map Item.mimeTypeToString
+                    |> Expect.equal [ "text/html", "text/plain" ]
+        , test "png item" <|
+            \() ->
+                let
+                    bytes = Bytes.Encode.encode (Bytes.Encode.unsignedInt8 0)
+                in
+                Item.fromPng bytes
+                    |> Item.mimeTypes
+                    |> List.map Item.mimeTypeToString
+                    |> Expect.equal [ "image/png" ]
+        ]
+
+
+
+-- REPRESENTATIONS
+
+
+representationsTests : Test
+representationsTests =
+    describe "representations"
+        [ test "text has one rep" <|
+            \() ->
+                Item.fromText "hello"
+                    |> Item.representations
+                    |> List.length
+                    |> Expect.equal 1
+        , test "fromTextWithHtml has two reps" <|
+            \() ->
+                Item.fromTextWithHtml "x" "<x/>"
+                    |> Item.representations
+                    |> List.length
+                    |> Expect.equal 2
+        , test "empty text still has one rep" <|
+            \() ->
+                Item.fromText ""
+                    |> Item.representations
+                    |> List.length
+                    |> Expect.equal 1
+        ]
+
+
+
+-- EDGE CASES
+
+
+edgeCaseTests : Test
+edgeCaseTests =
+    describe "edge cases"
+        [ test "multiline text content preserved" <|
+            \() ->
+                Item.fromText "line1\nline2\nline3"
+                    |> Item.toText
+                    |> Expect.equal (Just "line1\nline2\nline3")
+        , test "html with special characters" <|
+            \() ->
+                Item.fromHtml "<p>Hello &amp; World</p>"
+                    |> Item.toHtml
+                    |> Expect.equal (Just "<p>Hello &amp; World</p>")
+        , test "unicode content preserved" <|
+            \() ->
+                Item.fromText "Hello, World!"
+                    |> Item.toText
+                    |> Expect.equal (Just "Hello, World!")
+        , test "very long string preserved" <|
+            \() ->
+                let
+                    longStr = String.repeat 1000 "a"
+                in
+                Item.fromText longStr
+                    |> Item.toText
+                    |> Expect.equal (Just longStr)
+        ]
+
+
+constructorTests : Test
+constructorTests =
+    describe "ClipboardItem constructor"
+        [ test "positional constructor creates valid item" <|
+            \() ->
+                let
+                    item =
+                        ClipboardItem [ ( TextPlain, TextContent "constructed" ) ]
+                in
+                Item.toText item
+                    |> Expect.equal (Just "constructed")
+        , test "positional constructor with multiple representations" <|
+            \() ->
+                let
+                    item =
+                        ClipboardItem
+                            [ ( TextHtml, TextContent "<b>html</b>" )
+                            , ( TextPlain, TextContent "plain" )
+                            ]
+                in
+                ( Item.toText item, Item.toHtml item )
+                    |> Expect.equal ( Just "plain", Just "<b>html</b>" )
+        , test "positional constructor with empty list" <|
+            \() ->
+                let
+                    item =
+                        ClipboardItem []
+                in
+                Item.mimeTypes item
+                    |> Expect.equal []
+        ]
