@@ -174,7 +174,7 @@ var readItems = function(_unit) {
 /**
  * Request clipboard-read permission via the Permissions API.
  *
- * @canopy-type () -> Task Clipboard.Error (Capability.Permitted ())
+ * @canopy-type () -> Task Clipboard.Error Capability.Permission
  * @name requestReadPermission
  */
 var requestReadPermission = function(_unit) {
@@ -182,7 +182,7 @@ var requestReadPermission = function(_unit) {
 		try {
 			if (!navigator || !navigator.permissions || !navigator.permissions.query) {
 				// If Permissions API is unavailable, assume prompt state
-				callback(_Scheduler_succeed({ $: 'Prompt', a: _Utils_Tuple0 }));
+				callback(_Scheduler_succeed({ $: 'Prompt' }));
 				return;
 			}
 			navigator.permissions.query({ name: 'clipboard-read' }).then(
@@ -191,11 +191,11 @@ var requestReadPermission = function(_unit) {
 				},
 				function(err) {
 					// Some browsers do not support querying clipboard-read
-					callback(_Scheduler_succeed({ $: 'Unknown', a: _Utils_Tuple0 }));
+					callback(_Scheduler_succeed({ $: 'Unknown' }));
 				}
 			);
 		} catch (e) {
-			callback(_Scheduler_succeed({ $: 'Unknown', a: _Utils_Tuple0 }));
+			callback(_Scheduler_succeed({ $: 'Unknown' }));
 		}
 	});
 };
@@ -204,14 +204,14 @@ var requestReadPermission = function(_unit) {
 /**
  * Check the current clipboard-read permission state without prompting.
  *
- * @canopy-type () -> Task Clipboard.Error (Capability.Permitted ())
+ * @canopy-type () -> Task Clipboard.Error Capability.Permission
  * @name checkReadPermission
  */
 var checkReadPermission = function(_unit) {
 	return _Scheduler_binding(function(callback) {
 		try {
 			if (!navigator || !navigator.permissions || !navigator.permissions.query) {
-				callback(_Scheduler_succeed({ $: 'Unknown', a: _Utils_Tuple0 }));
+				callback(_Scheduler_succeed({ $: 'Unknown' }));
 				return;
 			}
 			navigator.permissions.query({ name: 'clipboard-read' }).then(
@@ -219,11 +219,11 @@ var checkReadPermission = function(_unit) {
 					callback(_Scheduler_succeed(_clipboard_permissionToCapability(status.state)));
 				},
 				function(err) {
-					callback(_Scheduler_succeed({ $: 'Unknown', a: _Utils_Tuple0 }));
+					callback(_Scheduler_succeed({ $: 'Unknown' }));
 				}
 			);
 		} catch (e) {
-			callback(_Scheduler_succeed({ $: 'Unknown', a: _Utils_Tuple0 }));
+			callback(_Scheduler_succeed({ $: 'Unknown' }));
 		}
 	});
 };
@@ -237,7 +237,7 @@ var checkReadPermission = function(_unit) {
 /**
  * Check if the Clipboard API is available.
  *
- * @canopy-type () -> Task Never (Capability.Available ())
+ * @canopy-type () -> Task Never Capability.Available
  * @name isAvailable
  */
 var isAvailable = function(_unit) {
@@ -245,15 +245,15 @@ var isAvailable = function(_unit) {
 		try {
 			if (typeof navigator !== 'undefined' && navigator.clipboard) {
 				if (navigator.clipboard.read && navigator.clipboard.write) {
-					callback(_Scheduler_succeed({ $: 'Supported', a: _Utils_Tuple0 }));
+					callback(_Scheduler_succeed({ $: 'Supported' }));
 				} else {
-					callback(_Scheduler_succeed({ $: 'PartialSupport', a: _Utils_Tuple0 }));
+					callback(_Scheduler_succeed({ $: 'Polyfilled' }));
 				}
 			} else {
-				callback(_Scheduler_succeed({ $: 'LegacySupport', a: _Utils_Tuple0 }));
+				callback(_Scheduler_succeed({ $: 'Unsupported' }));
 			}
 		} catch (e) {
-			callback(_Scheduler_succeed({ $: 'LegacySupport', a: _Utils_Tuple0 }));
+			callback(_Scheduler_succeed({ $: 'Unsupported' }));
 		}
 	});
 };
@@ -314,18 +314,18 @@ function _clipboard_classifyReadError(err) {
 
 
 /**
- * Convert a browser permission state string to a Capability.Permitted value.
+ * Convert a browser permission state string to a Capability.Permission value.
  */
 function _clipboard_permissionToCapability(state) {
 	switch (state) {
 		case 'granted':
-			return { $: 'Granted', a: _Utils_Tuple0 };
+			return { $: 'Granted' };
 		case 'denied':
-			return { $: 'Denied', a: _Utils_Tuple0 };
+			return { $: 'Denied' };
 		case 'prompt':
-			return { $: 'Prompt', a: _Utils_Tuple0 };
+			return { $: 'Prompt' };
 		default:
-			return { $: 'Unknown', a: _Utils_Tuple0 };
+			return { $: 'Unknown' };
 	}
 }
 

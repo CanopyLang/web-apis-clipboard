@@ -13,7 +13,7 @@
         "canopy/core": "1.0.0 <= v < 2.0.0",
         "canopy/json": "1.1.0 <= v < 2.0.0",
         "canopy/bytes": "1.0.0 <= v < 2.0.0",
-        "canopy/capability": "1.0.0 <= v < 2.0.0"
+        "canopy/capability": "2.0.0 <= v < 3.0.0"
     },
     "test-dependencies": {
         "canopy/test": "1.0.0 <= v < 3.0.0"

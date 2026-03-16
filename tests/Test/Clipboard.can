@@ -3,7 +3,7 @@ module Test.Clipboard exposing (main, tests)
 import Basics exposing (..)
 import Bytes exposing (Bytes)
 import Bytes.Encode
-import Capability exposing (UserActivated, Permitted, Available)
+import Capability exposing (UserActivated(..), Permission(..), Available(..))
 import Clipboard
 import Clipboard.Item as Item exposing (ClipboardItem, MimeType(..), Representation(..))
 import Expect
@@ -678,27 +678,27 @@ taskConstructionTests : Test
 taskConstructionTests =
     describe "task construction"
         [ asyncTest "writeText creates a valid task"
-            (Clipboard.writeText Capability.Click "test"
+            (Clipboard.writeText UserActivated "test"
                 |> Task.map (\_ -> Expect.pass)
                 |> Task.onError (\_ -> Task.succeed Expect.pass)
             )
         , asyncTest "write creates a valid task"
-            (Clipboard.write Capability.Click [ Item.fromText "hello" ]
+            (Clipboard.write UserActivated [ Item.fromText "hello" ]
                 |> Task.map (\_ -> Expect.pass)
                 |> Task.onError (\_ -> Task.succeed Expect.pass)
             )
         , asyncTest "readText creates a valid task"
-            (Clipboard.readText Capability.Click (Capability.Granted ())
+            (Clipboard.readText UserActivated Granted
                 |> Task.map (\_ -> Expect.pass)
                 |> Task.onError (\_ -> Task.succeed Expect.pass)
             )
         , asyncTest "read creates a valid task"
-            (Clipboard.read Capability.Click (Capability.Granted ())
+            (Clipboard.read UserActivated Granted
                 |> Task.map (\_ -> Expect.pass)
                 |> Task.onError (\_ -> Task.succeed Expect.pass)
             )
         , asyncTest "requestReadPermission creates a valid task"
-            (Clipboard.requestReadPermission Capability.Click
+            (Clipboard.requestReadPermission UserActivated
                 |> Task.map (\_ -> Expect.pass)
                 |> Task.onError (\_ -> Task.succeed Expect.pass)
             )

@@ -47,7 +47,7 @@ API as Tasks with proper error handling and capability constraints.
 
 foreign import javascript "external/clipboard.js" as ClipboardFFI
 
-import Capability exposing (Available(..), Permitted(..), UserActivated(..))
+import Capability exposing (Available(..), Permission(..), UserActivated(..))
 import Clipboard.Item exposing (ClipboardItem)
 import Task exposing (Task)
 
@@ -154,7 +154,7 @@ show a permission prompt to the user on the first call.
         |> Task.attempt PasteResult
 
 -}
-readText : UserActivated -> Permitted () -> Task Error String
+readText : UserActivated -> Permission -> Task Error String
 readText _ _ =
     ClipboardFFI.readText ()
 
@@ -169,7 +169,7 @@ clipboard-read permission.
         |> Task.attempt ReadResult
 
 -}
-read : UserActivated -> Permitted () -> Task Error (List ClipboardItem)
+read : UserActivated -> Permission -> Task Error (List ClipboardItem)
 read _ _ =
     ClipboardFFI.readItems ()
 
@@ -187,7 +187,7 @@ dialog. Should be called in response to a user gesture.
         |> Task.attempt PermissionResult
 
 -}
-requestReadPermission : UserActivated -> Task Error (Permitted ())
+requestReadPermission : UserActivated -> Task Error Permission
 requestReadPermission _ =
     ClipboardFFI.requestReadPermission ()
 
@@ -201,7 +201,7 @@ current permission state.
         |> Task.attempt GotPermission
 
 -}
-checkReadPermission : Task Error (Permitted ())
+checkReadPermission : Task Error Permission
 checkReadPermission =
     ClipboardFFI.checkReadPermission ()
 
@@ -219,6 +219,6 @@ Use this for graceful degradation in older browsers.
         |> Task.perform GotAvailability
 
 -}
-isAvailable : Task Never (Available ())
+isAvailable : Task Never Available
 isAvailable =
     ClipboardFFI.isAvailable ()
