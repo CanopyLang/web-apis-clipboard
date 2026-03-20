@@ -147,30 +147,31 @@ write _ clipboardItems =
 
 {-| Read plain text from the clipboard.
 
-Requires user activation AND clipboard-read permission. The browser may
-show a permission prompt to the user on the first call.
+Requires user activation. The browser will prompt for clipboard-read
+permission on the first call if not already granted. There is no need to
+pre-check permission — the browser handles it on use.
 
-    Clipboard.readText activation permission
+    Clipboard.readText activation
         |> Task.attempt PasteResult
 
 -}
-readText : UserActivated -> Permission -> Task Error String
-readText _ _ =
+readText : UserActivated -> Task Error String
+readText _ =
     ClipboardFFI.readText ()
 
 
 {-| Read all clipboard items.
 
 Returns a list of ClipboardItem values, each potentially containing
-multiple MIME type representations. Requires user activation and
-clipboard-read permission.
+multiple MIME type representations. Requires user activation. The browser
+will prompt for clipboard-read permission on the first call if needed.
 
-    Clipboard.read activation permission
+    Clipboard.read activation
         |> Task.attempt ReadResult
 
 -}
-read : UserActivated -> Permission -> Task Error (List ClipboardItem)
-read _ _ =
+read : UserActivated -> Task Error (List ClipboardItem)
+read _ =
     ClipboardFFI.readItems ()
 
 
