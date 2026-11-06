@@ -688,12 +688,12 @@ taskConstructionTests =
                 |> Task.onError (\_ -> Task.succeed Expect.pass)
             )
         , asyncTest "readText creates a valid task"
-            (Clipboard.readText UserActivated Granted
+            (Clipboard.readText UserActivated
                 |> Task.map (\_ -> Expect.pass)
                 |> Task.onError (\_ -> Task.succeed Expect.pass)
             )
         , asyncTest "read creates a valid task"
-            (Clipboard.read UserActivated Granted
+            (Clipboard.read UserActivated
                 |> Task.map (\_ -> Expect.pass)
                 |> Task.onError (\_ -> Task.succeed Expect.pass)
             )
